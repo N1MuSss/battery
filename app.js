@@ -152,6 +152,7 @@ function onSample(sample, first) {
     if (run?.m === S.mode) Object.assign(S, { since: run.since, about: run.guess, wh: run.wh });
     settings.set("name", battery?.name);
     setLink("on");
+    if (tab === "now") showToday();
     navigator.storage?.persist?.();
   } else if (changed) onMode();
   paint();
@@ -171,6 +172,7 @@ function save(records) {
   store.add(records).catch(() => put("#keepText", "История не записывается: браузер не даёт места. Освободи память телефона."));
   if (!demo) settings.set("last", S);
   if (tab === "log" && !touching) showLog(false);
+  if (tab === "now") showToday();
 }
 
 async function choose(all) {
@@ -398,6 +400,18 @@ function showLog(fresh = true) {
   showDay();
 }
 
+/** Сегодняшний день на главном экране. */
+function showToday() {
+  const from = log.findLastIndex((r) => r.t < startOfDay(Date.now()));
+  const d = days(log.slice(Math.max(0, from)), Date.now(), 1)[0];
+  const some = Boolean(d?.segs.length);
+  $("#today").hidden = !some;
+  if (!some) return;
+  const used = `Компьютер взял <b>${kwh(d.used)}</b>`, got = `еть дала <b>${kwh(d.got)}</b>`;
+  $("#todayText").innerHTML = d.got < 0.05 ? `${used}.` : d.used < 0.05 ? `С${got}.` : `${used}, с${got}.`;
+  drawDay($("#mini"), d, F.hours);
+}
+
 function compare(d) {
   const norm = usual(list);
   if (d.i === 0) return `День ещё идёт.${norm === null ? "" : ` Обычно за сутки уходит около\u00a0${kwh(norm)}.`}`;
@@ -494,6 +508,17 @@ function show(next) {
   scrollTo(0, 0);
   if (tab === "log") showLog();
   paint();
+  if (tab === "now") showToday();
+}
+for (const b of $$("[data-go]")) {
+  $(".ph", b)?.insertAdjacentHTML("beforeend", CHEVRON);
+  b.onclick = () => {
+    if (b.dataset.row) {
+      openRow = b.dataset.row;
+      fold();
+    }
+    show(b.dataset.go);
+  };
 }
 $("nav").onclick = (e) => {
   const b = e.target.closest("[data-t]");
@@ -538,6 +563,7 @@ document.addEventListener("visibilitychange", () => {
     wake();
     keepAwake();
     if (tab === "log") showLog(false);
+    if (tab === "now") showToday();
   }
 });
 addEventListener("pagehide", () => save(recorder.flush()));
@@ -546,6 +572,7 @@ addEventListener("resize", () => {
   if (innerWidth === width) return;
   width = innerWidth;
   if (tab === "log") showLog(false);
+  if (tab === "now") showToday();
 });
 
 async function start() {

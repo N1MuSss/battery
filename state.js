@@ -100,6 +100,8 @@ export function facts(s = S, now = Date.now()) {
     }[m]),
     lt: { use: "Компьютер берёт", charge: "Сеть даёт", idle: "Мощность" }[m],
     lw: ru(w),
+    v: ru(s.v, 2), a: ru(s.a, 1), t: ru(s.tCell),
+    cells: cellsReport(s).short,
     inW: m === "charge" ? `+${ru(w)} Вт` : "",
     outW: m === "use" ? `−${ru(w)} Вт` : "",
     say: `${m === "idle" ? `Отдыхает ${from}.` : s.wh < 10 ? `Переключилась ${s.about ? "примерно " : ""}в ${hm(s.since)}.` : `${m === "charge" ? "Взяла" : "Отдала"} ${ru(s.wh / 1e3, 2)}\u00a0кВт·ч ${from}.`} До 20% есть ещё ${kwh}.`,
@@ -125,6 +127,7 @@ export function cellsReport(s = S) {
   return {
     avg, off, spread,
     title: spread < 20 ? "Все четыре идут вровень" : spread < 100 ? "Банки немного разошлись" : "Банки сильно разошлись",
+    short: `${spread < 20 ? "вровень" : spread < 100 ? "немного разошлись" : "сильно разошлись"}, ${ru(spread)} мВ`,
     text: `Разница ${ru(spread)} мВ. До 20 отлично, от 100 уже тревожно.`,
     one(i) {
       const place = !spread ? "" : c[i] === top ? "Одна из самых полных. " : c[i] === bottom ? "Самая слабая. " : "";

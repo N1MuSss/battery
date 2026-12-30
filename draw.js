@@ -802,11 +802,11 @@ export function drawLens(canvas, dt) {
 const text = (x, y, value, rest = "") => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" ${rest}>${value}</text>`;
 let uid = 0;
 
-/** say(строка) получает подпись, пока палец ведут по графику, и пустую строку, когда отпустили. */
+/** say(строка) получает подпись, пока палец ведут по графику, и пустую строку, когда отпустили. Без say рисуется маленький график без подписей. */
 export function drawDay(svg, day, hoursLeft, say) {
   const w = svg.clientWidth;
   if (!w) return;
-  const h = 252, L = 20, R = w - 20, top = 30, b = h - 26, id = `d${++uid}`;
+  const h = say ? 252 : 132, L = 20, R = w - 20, top = say ? 30 : 14, b = h - 26, id = `d${++uid}`;
   const x = (t) => L + clamp((t - day.t0) / (day.t1 - day.t0), 0, 1) * (R - L), y = (q) => b - ((b - top) * q) / 100;
   svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
   svg.style.height = `${h}px`;
@@ -833,22 +833,23 @@ export function drawDay(svg, day, hoursLeft, say) {
     const t1 = Math.min(day.t1, last.t1 + hoursLeft * HOUR), end = S.fine - ((S.fine - LOW) * (t1 - last.t1)) / (hoursLeft * HOUR);
     ahead = `<path d="M${x(last.t1)} ${y(S.fine)}L${x(t1)} ${y(end)}" stroke="${COLOR.use}" stroke-width="2.5" stroke-dasharray="2 7" stroke-linecap="round"/>`;
   }
-  const names = day.segs.filter((s) => s.m !== "idle" && x(s.t1) - x(s.t0) > 80)
+  const names = !say ? "" : day.segs.filter((s) => s.m !== "idle" && x(s.t1) - x(s.t0) > 80)
     .map((s) => text((x(s.t0) + x(s.t1)) / 2, b - 7, s.m === "use" ? "компьютер" : "зарядка", 'text-anchor="middle" style="fill:var(--ink);font-weight:600"')).join("");
   const turns = [];
   day.segs.forEach((s, i) => {
-    if (!i || (turns.length && x(s.t0) - x(turns.at(-1).t) < 96) || (live && x(last.t1) - x(s.t0) < 60)) return;
+    if (!say || !i || (turns.length && x(s.t0) - x(turns.at(-1).t) < 96) || (live && x(last.t1) - x(s.t0) < 60)) return;
     turns.push({ t: s.t0, soc: s.a, fine: s.pts[0].y, above: day.segs[i - 1].m === "charge" || s.a > 60 });
   });
   const dots = turns.map((q) => `<circle cx="${x(q.t)}" cy="${y(q.fine)}" r="4.500" fill="var(--ink)"/>${text(clamp(x(q.t), 62, w - 62), y(q.fine) + (q.above ? -12 : 19), `${q.soc}% в ${hm(q.t)}`, 'text-anchor="middle" class="tp"')}`).join("");
   let now = "";
   if (live) {
     const X = x(last.t1), end = X > w - 112;
-    now = `<circle class="ping" cx="${X}" cy="${y(S.fine)}" r="6" fill="${COLOR[S.mode]}"/><circle cx="${X}" cy="${y(S.fine)}" r="5" fill="var(--ink)"/>${text(end ? w - 20 : X + 10, y(S.fine) - 13, `сейчас ${S.soc}%`, `text-anchor="${end ? "end" : "start"}" class="tp"`)}`;
+    now = `<circle class="ping" cx="${X}" cy="${y(S.fine)}" r="6" fill="${COLOR[S.mode]}"/><circle cx="${X}" cy="${y(S.fine)}" r="5" fill="var(--ink)"/>${!say ? "" : text(end ? w - 20 : X + 10, y(S.fine) - 13, `сейчас ${S.soc}%`, `text-anchor="${end ? "end" : "start"}" class="tp"`)}`;
   }
   const hours = [0, 6, 12, 18, 24].map((q) => text(L + (q / 24) * (R - L), h - 6, `${q}:00`, `text-anchor="${q === 0 ? "start" : q === 24 ? "end" : "middle"}"`)).join("");
-  svg.innerHTML = `<defs>${shade}</defs><path d="M${L} ${b}H${R}" stroke="var(--line)"/><g class="wp">${body}</g>${ahead}<path d="M${L} ${y(LOW)}H${R}" stroke="${COLOR.use}" stroke-dasharray="3 6" opacity=".8"/>${names}${dots}${now}${hours}<g class="cur" opacity="0"><path d="M0 ${top - 6}V${b}" stroke="var(--ink)" stroke-opacity=".6"/><circle r="6" fill="var(--ink)"/></g>`;
+  svg.innerHTML = `<defs>${shade}</defs><path d="M${L} ${b}H${R}" stroke="var(--line)"/><g class="${say || !svg.childElementCount ? "wp" : ""}">${body}</g>${ahead}<path d="M${L} ${y(LOW)}H${R}" stroke="${COLOR.use}" stroke-dasharray="3 6" opacity=".8"/>${names}${dots}${now}${hours}<g class="cur" opacity="0"><path d="M0 ${top - 6}V${b}" stroke="var(--ink)" stroke-opacity=".6"/><circle r="6" fill="var(--ink)"/></g>`;
 
+  if (!say) return;
   const cursor = $(".cur", svg);
   svg.onpointerdown = svg.onpointermove = (e) => {
     if (!day.pts.length) return;

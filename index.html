@@ -45,9 +45,20 @@
       <button class="got" id="got">Понял</button>
       <ul class="warn" id="warn"></ul>
     </div>
+    <div class="trio">
+      <button data-go="data" data-row="v"><span><b data-b="v"></b><small>В</small></span>напряжение</button>
+      <button data-go="data" data-row="a"><span><b data-b="a"></b><small>А</small></span>ток</button>
+      <button data-go="data" data-row="t"><span><b data-b="t"></b><small>°C</small></span>температура</button>
+    </div>
     <div class="now"><h3 data-b="lt"></h3><span><b data-odo="lw"></b><small>Вт</small></span></div>
     <canvas class="live" data-live="w" aria-label="Мощность за две минуты"></canvas>
     <p class="say" data-b="say"></p>
+    <button class="peek" id="today" data-go="log" hidden>
+      <span class="ph"><h3>Сегодня</h3></span>
+      <span class="du" id="todayText"></span>
+      <span class="wide bleed"><svg id="mini" role="img" aria-label="Заряд за сегодня"></svg></span>
+    </button>
+    <button class="peek line" data-go="cells"><span class="ph"><h3>Банки</h3><b data-b="cells"></b></span></button>
   </div>
 </section>
 
