@@ -526,6 +526,7 @@ export function drawLive(c, key) {
 /* ---------- Банки ---------- */
 const PACK_H = 330;
 const rise = [0, 0, 0, 0], speed = [0, 0, 0, 0];
+let plate = 0; // высота цифр внутри банок
 export function drawPack(canvas, dt) {
   const w = fit(canvas, PACK_H);
   if (!w) return;
@@ -543,6 +544,11 @@ export function drawPack(canvas, dt) {
   g.fillStyle = shade;
   g.fillRect(-w, -w, w * 2, w * 2);
   g.restore();
+
+  // Цифры не ставим на кромку воды: там их перечёркивает волна. Уводим под воду, у дна поднимаем над ней
+  const brim = 7 + (ch - 14) * (1 - ui.shown / 100), usual = ch * 0.56;
+  const place = brim < usual - 22 || brim > usual + 29 ? usual : brim < ch - 55 ? brim + 22 : brim - 29;
+  plate = calm || !plate ? place : plate + (place - plate) * Math.min(1, dt * 6);
 
   const left = (i) => mx + i * (cw + gap);
   const pole = (i, right) => [left(i) + cw * (right ? 0.77 : 0.23) + dx / 2, y0 + dy / 2 - rise[i] - 9];
@@ -653,10 +659,10 @@ export function drawPack(canvas, dt) {
       g.textAlign = "center";
       if (known) {
         g.font = font(Math.min(18, cw * 0.235));
-        g.fillText(ru(S.cells[i], 3), x + cw / 2, y + ch * 0.56);
+        g.fillText(ru(S.cells[i], 3), x + cw / 2, y + plate);
       }
       g.font = font(12, 600);
-      g.fillText(`№ ${i + 1}`, x + cw / 2, y + ch * 0.56 + 19);
+      g.fillText(`№ ${i + 1}`, x + cw / 2, y + plate + 19);
     };
     if (!known || (picked >= 0 && picked !== i)) {
       g.globalAlpha = 0.75;

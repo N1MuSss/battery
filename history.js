@@ -10,6 +10,7 @@ import { HOUR, MIN, startOfDay } from "./util.js";
 export const GAP = 5 * MIN; // записей не было дольше: сайт был закрыт
 const SHORT = 10 * MIN; // короче этого режим на графике не показываем, это мелькание
 const NOMINAL_V = 12.8;
+const FLOOR = 20; // ниже этого хозяин батарею не сажает
 const SAME = 0.5; // изменение заряда меньше полпроцента считаем покоем
 
 /** Копит чтения батареи и отдаёт записи, которые пора сохранить. */
@@ -54,6 +55,23 @@ const record = (s, wh, w) => ({
 });
 const round = (x, d) => Number(x.toFixed(d));
 
+/**
+ * Пока сайт был закрыт, режим сменился. Когда именно, видно по энергии: сначала шла прежняя мощность,
+ * потом нынешняя, а вместе они дают разницу заряда. Если так не выходит, значит, сначала батарея отдыхала.
+ */
+function turn(p, q, wh) {
+  const T = (q.t - p.t) / HOUR;
+  const perAh = (p.fine + q.fine) / (p.ah + q.ah);
+  for (const [m, w] of [[p.m, p.w], ["idle", 0]]) {
+    if (m === q.m) continue;
+    const x = (q.w * T - wh) / (q.w - w);
+    const ah = p.ah + (w * x) / NOMINAL_V;
+    const fine = ah * perAh;
+    if (x > 0 && x < T && fine <= 100.5 && fine >= Math.min(FLOOR, p.fine, q.fine) - 0.5) return { t: Math.round(p.t + x * HOUR), m, w, wh: w * x, ah, fine, soc: Math.round(fine) };
+  }
+  return null;
+}
+
 /** Промежутки между соседними записями. Где сайт был закрыт, режим угадываем по изменению заряда. */
 export function intervals(log) {
   const out = [];
@@ -67,6 +85,12 @@ export function intervals(log) {
     const m = !guess ? q.m : moved < -SAME ? "use" : moved > SAME ? "charge" : "idle";
     // Минутная запись знает свою энергию точно. В длинном промежутке считаем по ампер-часам.
     const wh = time > 1.5 * MIN ? (q.ah - p.ah) * NOMINAL_V : q.wh;
+    const k = guess && p.m !== q.m ? turn(p, q, wh) : null;
+    if (k) {
+      out.push({ t0: p.t, t1: k.t, m: k.m, guess, wh: k.wh, w: k.w, f0: p.fine, f1: k.fine, s0: p.soc, s1: k.soc });
+      out.push({ t0: k.t, t1: q.t, m: q.m, guess, wh: wh - k.wh, w: q.w, f0: k.fine, f1: q.fine, s0: k.soc, s1: q.soc });
+      continue;
+    }
     out.push({ t0: p.t, t1: q.t, m, guess, wh, w: guess ? (wh / time) * HOUR : q.w, f0: p.fine, f1: q.fine, s0: p.soc, s1: q.soc });
   }
   return out;
@@ -106,10 +130,10 @@ export function segments(list) {
   return out;
 }
 
-/** С какого времени идёт нынешний режим и сколько энергии прошло. */
+/** С какого времени идёт нынешний режим и сколько энергии прошло. guess: начало посчитано, а не увидено. */
 export function currentRun(log) {
   const s = segments(intervals(log)).at(-1);
-  return s ? { m: s.m, since: s.t0, wh: Math.abs(s.wh) } : null;
+  return s ? { m: s.m, since: s.t0, wh: Math.abs(s.wh), guess: Boolean(s.pts[1].guess) } : null;
 }
 
 function clip(v, t0, t1) {

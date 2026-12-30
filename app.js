@@ -144,12 +144,12 @@ function rest() {
 }
 
 function onSample(sample, first) {
-  if (first) Object.assign(S, { at: 0, mode: "idle", since: sample.at, wh: 0 });
+  if (first) Object.assign(S, { at: 0, mode: "idle", since: sample.at, about: false, wh: 0 });
   const changed = take(sample);
   save(recorder.push({ at: S.at, w: S.w, mode: S.mode, soc: S.soc, fine: S.fine, ah: S.ah }));
   if (first) {
     const run = currentRun(log); // режим мог начаться, пока сайт был закрыт
-    if (run?.m === S.mode) Object.assign(S, { since: run.since, wh: run.wh });
+    if (run?.m === S.mode) Object.assign(S, { since: run.since, about: run.guess, wh: run.wh });
     settings.set("name", battery?.name);
     setLink("on");
     navigator.storage?.persist?.();

@@ -9,7 +9,7 @@ export const freshState = () => ({
   mode: "idle", soc: null, fine: 0, ah: 0, full: 300, v: 0, a: 0, w: 0,
   cells: [0, 0, 0, 0], tCell: 0, tMos: 0, health: null, cycles: null,
   chargeOn: true, dischargeOn: true, heaterOn: false, balancing: [], alerts: [],
-  avgA: 0, since: 0, wh: 0, at: 0,
+  avgA: 0, since: 0, about: false, wh: 0, at: 0,
   step: 0.5, // насколько точный процент бывает выше показанного: батарея может отбрасывать дробь
 });
 export const S = freshState();
@@ -45,7 +45,7 @@ export function take(sample, s = S) {
     if (twice >= 2 || Math.abs(s.a) > 8 || !dt) {
       twice = 0;
       changed = true;
-      Object.assign(s, { mode: m, since: s.at, wh: 0, avgA: Math.abs(s.a) });
+      Object.assign(s, { mode: m, since: s.at, about: false, wh: 0, avgA: Math.abs(s.a) });
     }
   }
   if (!changed && dt > 0 && dt < 10e3) {
@@ -85,6 +85,7 @@ export function facts(s = S, now = Date.now()) {
   const full = m !== "use" && s.soc >= 100;
   const empty = m === "idle" && s.soc <= LOW;
   const until = when(held.end, now);
+  const from = `${s.about ? "примерно " : ""}с ${hm(s.since)}`;
   const pick = (a, b, c, d) => (low ? a : full ? b : empty ? c : d);
   return {
     low, full, hours: left,
@@ -101,7 +102,7 @@ export function facts(s = S, now = Date.now()) {
     lw: ru(w),
     inW: m === "charge" ? `+${ru(w)} Вт` : "",
     outW: m === "use" ? `−${ru(w)} Вт` : "",
-    say: `${m === "idle" ? `Отдыхает с ${hm(s.since)}.` : s.wh < 10 ? `Переключилась в ${hm(s.since)}.` : `${m === "charge" ? "Взяла" : "Отдала"} ${ru(s.wh / 1e3, 2)}\u00a0кВт·ч с ${hm(s.since)}.`} До 20% есть ещё ${kwh}.`,
+    say: `${m === "idle" ? `Отдыхает ${from}.` : s.wh < 10 ? `Переключилась ${s.about ? "примерно " : ""}в ${hm(s.since)}.` : `${m === "charge" ? "Взяла" : "Отдала"} ${ru(s.wh / 1e3, 2)}\u00a0кВт·ч ${from}.`} До 20% есть ещё ${kwh}.`,
   };
 }
 
