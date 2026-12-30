@@ -21,7 +21,7 @@ self.addEventListener("fetch", (e) => {
   if (FONTS.includes(origin)) e.respondWith(caches.match(request).then((hit) => hit ?? fetch(request).then((r) => remember(request, r))));
   else if (origin === location.origin)
     e.respondWith(
-      fetch(request, { signal: AbortSignal.timeout(4000) })
+      fetch(request, { cache: "no-cache", signal: AbortSignal.timeout(4000) })
         .then((r) => remember(request, r))
         .catch(async () => (await caches.match(request, { ignoreSearch: true })) ?? Response.error()),
     );

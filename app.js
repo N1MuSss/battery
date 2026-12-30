@@ -22,6 +22,17 @@ document.body.dataset.demo = demo ? "yes" : "no";
 let battery = null;
 let recorder = new Recorder();
 let wake = () => {}; // прерывает ожидание между попытками
+let met = false; // была ли связь с этой батареей с тех пор, как открыли сайт
+
+/** Название браузера на Android, если это не Chrome: в других связь с батареей не проверена. */
+const stranger = (() => {
+  const ua = navigator.userAgent;
+  if (!/Android/.test(ua)) return "";
+  const known = [["Opera", /OPR\/|Opera/], ["Samsung Internet", /SamsungBrowser/], ["Edge", /EdgA/], ["Яндекс Браузер", /YaBrowser/], ["Firefox", /Firefox/]].find(([, sign]) => sign.test(ua));
+  const brands = navigator.userAgentData?.brands;
+  return known?.[0] ?? (navigator.brave || (brands && !brands.some((b) => /Chrome/.test(b.brand))) ? "другой браузер" : "");
+})();
+$("#chrome").href = `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
 
 const agoText = (t) => (startOfDay(t) === startOfDay(Date.now()) ? `сегодня в ${hm(t)}` : startOfDay(t) === startOfDay(Date.now(), -1) ? `вчера в ${hm(t)}` : `${dayMonth(t)} в ${hm(t)}`);
 
@@ -32,42 +43,63 @@ function setLink(state, problem = "") {
   document.body.dataset.known = known ? "yes" : "no";
   put("#link", { none: "Не подключено", connecting: "Подключаюсь", on: "На связи", lost: "Нет связи" }[state]);
   const can = demo || Battery.supported();
-  const [title, text] = !can
+  const [title, text] = stranger && state === "none"
+    ? ["Открой в Chrome", `Сейчас это ${stranger}. Связь с батареей рассчитана на Chrome: нажми кнопку, и сайт откроется в нём.`]
+    : !can
     ? ["Здесь нет Bluetooth", "Этот браузер не умеет подключаться к батарее. Открой сайт в Chrome на телефоне с Android."]
     : state === "connecting"
       ? ["Подключаюсь", "Обычно хватает нескольких секунд."]
       : state === "lost"
-        ? ["Связь пропала", `Было ${S.soc}% ${agoText(S.at)}. Подключусь сам, как только батарея окажется рядом.`]
+        ? [met ? "Связь пропала" : "Ищу батарею", `${known ? `Было ${S.soc}% ${agoText(S.at)}. ` : ""}Подключусь сам, как только батарея окажется рядом.`]
         : known
           ? [`Было ${S.soc}%`, `Последний раз батарея отвечала ${agoText(S.at)}.`]
-          : ["Подключи батарею", "Включи Bluetooth и закрой родное приложение HumsiENK: батарея держит связь только с одним. Потом выбери в списке имя, которое начинается на HS."];
+          : ["Подключи батарею", "Включи Bluetooth и отключи батарею в родном приложении: крестик рядом со словом Linked. Она держит связь только с одним. Потом выбери в списке имя на HS."];
   put("#joinTitle", title);
   put("#joinText", text);
-  put("#oops", problem);
+  oops(problem);
+  $("#all").hidden = true;
+  $("#chrome").hidden = !stranger || state !== "none";
+  $("#connect").className = $("#chrome").hidden ? "btn" : "btn text";
   $("#connect").hidden = !can || state === "connecting";
-  put("#connect", state === "lost" ? "Выбрать заново" : "Подключить");
+  put("#connect", state === "lost" ? "Выбрать заново" : $("#chrome").hidden ? "Подключить" : "Попробовать здесь");
   $("#demo").hidden = demo || state !== "none" || (can && known);
   $$(".stale").forEach((e) => put(e, `Сейчас связи нет, это цифры от ${hm(S.at || Date.now())}.`));
   keepAwake();
 }
 
-function explain(error) {
-  if (error.name === "NotFoundError") return /adapter/i.test(error.message) ? "Bluetooth выключен. Включи его и попробуй ещё раз." : "Батарея не выбрана.";
+/** raw: дословный ответ браузера, чтобы по снимку экрана было видно причину. */
+function oops(text, raw = "") {
+  put("#oops", text);
+  put("#raw", raw);
+}
+
+/** quick: отказ пришёл мгновенно, значит, окно со списком человек не видел. */
+function explain(error, quick = false) {
+  if (error.name === "NotFoundError") {
+    if (/adapter|low energy/i.test(error.message)) return "Bluetooth выключен. Включи его и попробуй ещё раз.";
+    if (/disabled/i.test(error.message)) return "В этом браузере Bluetooth для сайтов отключён. Открой сайт в Chrome.";
+    if (/permission/i.test(error.message)) return "Браузеру не разрешён Bluetooth. Разреши ему «Устройства поблизости» в настройках телефона.";
+    if (quick) return "Браузер не показал список устройств. Разреши ему «Устройства поблизости» в настройках телефона или открой сайт в Chrome.";
+    return "Батарея не выбрана. Если список был пустой, её держит родное приложение: нажми в нём крестик рядом со словом Linked, закрой его и попробуй снова.";
+  }
+  if (/service/i.test(error.message)) return "Это устройство не похоже на батарею HumsiENK. Выбери имя на HS.";
   if (error.name === "SecurityError" || error.name === "NotAllowedError") return "Браузеру не разрешён Bluetooth. Разреши «Устройства поблизости» для Chrome в настройках телефона.";
   if (error.name === "NetworkError" || /не ответила|не отвечает|Долго/.test(error.message)) return "Батарея не отвечает. Подойди ближе и закрой родное приложение HumsiENK.";
   return error.message;
 }
 
-/** Держит связь с одной батареей, пока её не сменят: читает раз в секунду, при обрыве подключается снова. */
-async function live(b) {
+/** auto: батарею нашёл браузер, а не человек, поэтому ищем её молча и не сдаёмся.
+ * Держит связь с одной батареей, пока её не сменят: читает раз в секунду, при обрыве подключается снова. */
+async function live(b, auto = false) {
   battery = b;
   wake();
   let seen = false;
+  met = false;
   let pause = 2e3;
   while (battery === b) {
     let problem = null;
     try {
-      if (!seen) setLink("connecting");
+      if (!seen && ui.link !== "lost") setLink("connecting");
       about = await timeout(b.connect(), 25e3, "Долго нет ответа");
       const gone = new Promise((r) => b.addEventListener("disconnect", r, { once: true }));
       let bad = 0;
@@ -78,7 +110,7 @@ async function live(b) {
           if (battery !== b) break;
           bad = 0;
           onSample(sample, ui.link !== "on");
-          seen = true;
+          seen = met = true;
           pause = 2e3;
         } catch (error) {
           bad++;
@@ -91,12 +123,13 @@ async function live(b) {
     }
     b.disconnect();
     if (battery !== b) return;
-    if (!seen) {
+    if (!seen && !auto) {
       battery = null;
-      setLink("none", problem ? explain(problem) : "");
+      setLink("none");
+      if (problem) oops(explain(problem), problem.message);
       return;
     }
-    if (ui.link === "on") rest();
+    if (ui.link !== "lost") rest();
     await Promise.race([sleep(pause), new Promise((r) => (wake = r))]);
     pause = Math.min(30e3, pause * 1.7);
   }
@@ -140,15 +173,20 @@ function save(records) {
   if (tab === "log" && !touching) showLog(false);
 }
 
-$("#connect").onclick = async () => {
+async function choose(all) {
   if (demo) return live((await import("./demo.js")).demoBattery());
+  oops("");
+  const asked = performance.now();
   try {
-    const b = await Battery.choose();
-    await live(b);
+    live(await Battery.choose({ all }));
   } catch (error) {
-    if (ui.link !== "on") put("#oops", explain(error));
+    const quick = performance.now() - asked < 600;
+    if (ui.link !== "on") oops(explain(error, quick), error.message);
+    $("#all").hidden = quick || ui.link === "on" || !/NotFound/.test(error.name);
   }
-};
+}
+$("#connect").onclick = () => choose(false);
+$("#all").onclick = () => choose(true);
 $("#demo").onclick = () => {
   location.hash = "demo";
   location.reload();
@@ -536,7 +574,7 @@ async function start() {
   requestAnimationFrame(frame);
   if (!Battery.supported()) return;
   const known = await Battery.known().catch(() => null);
-  if (known && !battery) live(known);
+  if (known && !battery) live(known, true);
 }
 navigator.serviceWorker?.register("sw.js").catch(() => {});
 sets();

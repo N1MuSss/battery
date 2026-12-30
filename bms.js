@@ -172,9 +172,10 @@ export class Battery extends EventTarget {
     return typeof navigator !== "undefined" && "bluetooth" in navigator;
   }
 
-  static async choose(bluetooth = navigator.bluetooth) {
+  /** Окно выбора. По службе находится и батарея, которую переименовали. all: показать всё, что рядом. */
+  static async choose({ all = false, bluetooth = navigator.bluetooth } = {}) {
     const device = await bluetooth.requestDevice({
-      filters: [{ namePrefix: "HS" }],
+      ...(all ? { acceptAllDevices: true } : { filters: [{ namePrefix: "HS" }, { services: [UUID.service] }] }),
       optionalServices: [UUID.service],
     });
     return new Battery(device);
@@ -204,9 +205,29 @@ export class Battery extends EventTarget {
     return this.#device.gatt.connected;
   }
 
+  /** После перезагрузки страницы Chrome не подключает, пока сам не услышит батарею рядом. */
+  async #hear() {
+    const stop = new AbortController();
+    const { signal } = stop;
+    try {
+      await new Promise((ok, no) => {
+        const late = setTimeout(() => no(new Error("Батарея не отвечает")), 15e3);
+        signal.addEventListener("abort", () => clearTimeout(late));
+        this.#device.addEventListener("advertisementreceived", ok, { signal });
+        this.#device.watchAdvertisements({ signal }).catch(no);
+      });
+    } finally {
+      stop.abort();
+    }
+  }
+
   async connect() {
     this.#reader.reset();
-    const server = await this.#device.gatt.connect();
+    const server = await this.#device.gatt.connect().catch(async (error) => {
+      if (!this.#device.watchAdvertisements || !/range/i.test(error.message)) throw error;
+      await this.#hear();
+      return this.#device.gatt.connect();
+    });
     const service = await server.getPrimaryService(UUID.service);
     this.#tx = await service.getCharacteristic(UUID.write);
     this.#rx = await service.getCharacteristic(UUID.notify);
