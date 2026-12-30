@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Батарея</title>
+<meta name="description" content="Заряд, расход и история аккумулятора HumsiENK по Bluetooth">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a1211">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&display=swap" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body data-mode="idle" data-tab="now" data-link="none" data-known="no">
+<div class="edge"></div>
+<div class="app">
+<header class="head"><span class="link"><i></i><span id="link" role="status"></span></span></header>
+
+<section class="pane on" id="now" role="tabpanel" aria-label="Сейчас">
+  <div class="scene bleed">
+    <canvas id="scene" style="height:356px" role="img" aria-label="Батарея и направление тока"></canvas>
+    <div class="node in">Сеть<b data-b="inW"></b></div>
+    <div class="node out">Компьютер<b data-b="outW"></b></div>
+  </div>
+  <div class="join">
+    <h2 id="joinTitle"></h2>
+    <p id="joinText"></p>
+    <p class="oops" id="oops" role="alert"></p>
+    <button class="btn" id="connect">Подключить</button><br>
+    <button class="btn text" id="demo">Посмотреть без батареи</button>
+  </div>
+  <div class="live-only">
+    <div class="state">
+      <span class="pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="arrow"/></svg><span data-b="word"></span></span>
+      <div class="dim tl" data-b="tl"></div>
+      <div class="time" data-odo="tv"></div>
+      <div class="dim s" data-b="ts"></div>
+      <button class="got" id="got">Понял</button>
+      <ul class="warn" id="warn"></ul>
+    </div>
+    <div class="now"><h3 data-b="lt"></h3><span><b data-odo="lw"></b><small>Вт</small></span></div>
+    <canvas class="live" data-live="w" aria-label="Мощность за две минуты"></canvas>
+    <p class="say" data-b="say"></p>
+  </div>
+</section>
+
+<section class="pane" id="data" role="tabpanel" aria-label="Данные">
+  <h2>Данные</h2>
+  <p class="stale"></p>
+  <div class="rows need" id="rows"></div>
+  <p class="empty">Цифры появятся, когда подключишь батарею.</p>
+</section>
+
+<section class="pane" id="cells" role="tabpanel" aria-label="Банки">
+  <h2>Банки</h2>
+  <p class="stale"></p>
+  <div class="need">
+    <div class="pack bleed"><canvas id="pack" role="img" aria-label="Четыре банки, соединённые последовательно"></canvas><div class="hit" id="hit"></div></div>
+    <p class="verdict" aria-live="polite"><b id="cellsTitle"></b><span class="dim" id="cellsText"></span></p>
+    <div class="sec">
+      <h3>Уровни под лупой</h3>
+      <p class="hint">Отличие каждой банки от среднего, в тысячных вольта.</p>
+      <canvas class="live" id="lens" style="height:158px;margin-top:0" role="img" aria-label="Отличие каждой банки от среднего"></canvas>
+    </div>
+  </div>
+  <p class="empty">Здесь будут четыре банки, когда подключишь батарею.</p>
+</section>
+
+<section class="pane" id="log" role="tabpanel" aria-label="История">
+  <h2>История</h2>
+  <div id="logFull">
+    <p class="hint">Сколько взял компьютер, кВт·ч. Нажми на день.</p>
+    <div class="cols bleed" id="cols"></div>
+    <h3 class="dn" id="dayName"></h3>
+    <p class="du" id="dayText"></p>
+    <div class="wide bleed"><svg id="day" role="img" aria-label="Заряд за день"></svg></div>
+    <p class="rd" id="dayHint"></p>
+    <div id="story"></div>
+  </div>
+  <p class="hint" id="logEmpty">Записи начнутся, как только подключишь батарею.</p>
+  <div class="keep">
+    <h3>Копия истории</h3>
+    <p>История лежит только в этом браузере. Если очистить его данные, она пропадёт, поэтому иногда сохраняй копию.</p>
+    <div class="pair"><button class="btn quiet" id="save">Сохранить</button><button class="btn quiet" id="load">Загрузить</button></div>
+    <p id="keepText" role="status"></p>
+    <input type="file" id="file" accept=".csv,text/csv" hidden>
+  </div>
+</section>
+
+<p class="note">Оформление по мотивам <a href="https://www.figma.com/community/file/1022800896574507183">Electric Car App</a> (Nickelfox Design) и <a href="https://www.figma.com/community/file/1544384253596683086">Battery Mobile App UI</a> (Louis Garcia), CC BY 4.0. Язык батареи разобран в <a href="https://github.com/patman15/aiobmsble">aiobmsble</a>, Apache-2.0.</p>
+</div>
+
+<nav role="tablist" aria-label="Разделы">
+  <span class="ind" id="ind"></span>
+  <button role="tab" data-t="now" aria-controls="now"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 5 13.500h6L10 22l9-12h-6.500z"/></svg>Сейчас</button>
+  <button role="tab" data-t="data" aria-controls="data"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Данные</button>
+  <button role="tab" data-t="cells" aria-controls="cells"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="5" height="12" rx="1.200"/><rect x="9.500" y="8" width="5" height="12" rx="1.200"/><rect x="16" y="8" width="5" height="12" rx="1.200"/><path d="M5.500 8V4.500H12V8M18.500 8V4.500"/></svg>Банки</button>
+  <button role="tab" data-t="log" aria-controls="log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.700M3 4v4h4M12 7v5l3.500 2"/></svg>История</button>
+</nav>
+</body>
+</html>
